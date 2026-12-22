@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gilla: Be The Monster</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      background: #07090e;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .hud {
+      width: min(96vw, 860px);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .hud span.green { color: #4ade80; }
+    .hud span.danger { color: #ef4444; }
+    .hud span.sonar { color: #38bdf8; }
+    canvas {
+      width: min(96vw, 860px);
+      height: min(62vh, 540px);
+      background: #0b0f17;
+      border: 1px solid #1f2937;
+      border-radius: 0 0 10px 10px;
+      display: block;
+    }
+    .controls-bar {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .touch-controls {
+      width: min(96vw, 860px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 8px 0;
+    }
+    .joy-base {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: rgba(30, 41, 59, 0.75);
+      border: 2px solid #334155;
+      position: relative;
+      touch-action: none;
+    }
+    .joy-stick {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #38bdf8;
+      position: absolute;
+      top: 26px;
+      left: 26px;
+      pointer-events: none;
+    }
+    .touch-buttons {
+      display: flex;
+      gap: 10px;
+    }
+    .action-btn {
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .action-btn:active { background: #38bdf8; color: #082f49; }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 9, 14, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+    }
+    .overlay.hidden { display: none; }
+    .role-badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .overlay h1 { margin: 0 0 8px; font-size: 1.85rem; }
+    .overlay p { max-width: 460px; color: #cbd5e1; margin: 0 0 18px; line-height: 1.5; font-size: 0.95rem; }
+    .start-btn {
+      background: #38bdf8;
+      color: #082f49;
+      border: none;
+      padding: 13px 28px;
+      font-size: 1rem;
+      font-weight: 800;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .start-btn:hover { background: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>ROLE: <span id="roleText" class="green">GILLA</span></div>
+    <div>TIME: <span id="timerText">02:00</span></div>
+    <div>ALIVE: <span id="aliveText" class="green">6 / 6</span></div>
+    <div><span id="abilityLabel">STAMINA:</span> <span id="abilityText" class="sonar">100%</span></div>
+    <div>SONAR: <span id="sonarText" class="danger">45s</span></div>
+  </div>
+
+  <canvas id="game" width="860" height="560"></canvas>
+
+  <div id="controlsHint" class="controls-bar">
+    PC: <b>WASD / Arrows</b> + <b>Space</b> (Dash/Lunge) + <b>E</b> (Ping) &nbsp;|&nbsp; Mobile: Use Joystick & Buttons
+  </div>
+
+  <div class="touch-controls">
+    <div id="joyBase" class="joy-base">
+      <div id="joyStick" class="joy-stick"></div>
+    </div>
+    <div class="touch-buttons">
+      <button id="pingBtn" class="action-btn" type="button">PING</button>
+      <button id="dashBtn" class="action-btn" type="button">DASH</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div id="roleBadge" class="role-badge" style="background:#1e293b;color:#38bdf8;">RANDOM ROLE</div>
+    <h1 id="overlayTitle" style="color:#f8fafc;">GILLA: BE THE MONSTER</h1>
+    <p id="overlayDesc">
+      Each round randomly picks your role! Survive 2:00 as the <b>Green Gilla</b> alongside 5 colorful NPC Gillas—or become <b>The Monster</b> and cheese-pull them all!
+    </p>
+    <button id="startBtn" class="start-btn" type="button">Play Round</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const roleText = document.getElementById("roleText");
+    const timerText = document.getElementById("timerText");
+    const aliveText = document.getElementById("aliveText");
+    const abilityLabel = document.getElementById("abilityLabel");
+    const abilityText = document.getElementById("abilityText");
+    const sonarText = document.getElementById("sonarText");
+    const dashBtn = document.getElementById("dashBtn");
+    const pingBtn = document.getElementById("pingBtn");
+
+    const overlay = document.getElementById("overlay");
+    const roleBadge = document.getElementById("roleBadge");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const GILLA_PALETTE = [
+      { name: "Green", fur: "#3f9b35", skin: "#bcc3ca" },
+      { name: "Cyan", fur: "#06b6d4", skin: "#cbd5e1" },
+      { name: "Orange", fur: "#f97316", skin: "#d6d3d1" },
+      { name: "Purple", fur: "#a855f7", skin: "#cbd5e1" },
+      { name: "Yellow", fur: "#eab308", skin: "#d6d3d1" },
+      { name: "Pink", fur: "#ec4899", skin: "#e2e8f0" }
+    ];
+
+    const walls = [
+      { x: 0, y: 0, w: W, h: 18 },
+      { x: 0, y: H - 18, w: W, h: 18 },
+      { x: 0, y: 0, w: 18, h: H },
+      { x: W - 18, y: 0, w: 18, h: H },
+      { x: 140, y: 110, w: 150, h: 24 },
+      { x: 140, y: 110, w: 24, h: 130 },
+      { x: 570, y: 110, w: 150, h: 24 },
+      { x: 696, y: 110, w: 24, h: 130 },
+      { x: 140, y: 426, w: 150, h: 24 },
+      { x: 140, y: 320, w: 24, h: 130 },
+      { x: 570, y: 426, w: 150, h: 24 },
+      { x: 696, y: 320, w: 24, h: 130 },
+      { x: 370, y: 235, w: 120, h: 90 }
+    ];
+
+    let keys = {};
+    let joyVec = { x: 0, y: 0 };
+    let state = "menu";
+    let playerRole = "gilla";
+    let roundCount = 0;
+
+    let timeLeft = 120;
+    let sonarCooldown = 45;
+    let sonarWave = 0;
+    let roleRevealTimer = 0;
+    let cheesePullEvent = null;
+    let lastTime = 0;
+
+    let gillas = [];
+    let monster = null;
+    let splatters = [];
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space" && state === "playing") handleSpaceAction();
+      if (e.code === "KeyE" && state === "playing" && playerRole === "monster") triggerMiniPing();
+    });
+    window.addEventListener("keyup", (e) => (keys[e.code] = false));
+
+    const joyBase = document.getElementById("joyBase");
+    const joyStick = document.getElementById("joyStick");
+    let joyTouchId = null;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const maxDist = 30;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxDist;
+      joyVec.y = dy / maxDist;
+    }
+
+    joyBase.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyBase.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          updateJoystick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec.x = 0;
+          joyVec.y = 0;
+          joyStick.style.transform = "translate(0px, 0px)";
+        }
+      }
+    }
+    joyBase.addEventListener("touchend", resetJoystick);
+    joyBase.addEventListener("touchcancel", resetJoystick);
+
+    dashBtn.addEventListener("click", () => { if (state === "playing") handleSpaceAction(); });
+    pingBtn.addEventListener("click", () => { if (state === "playing" && playerRole === "monster") triggerMiniPing(); });
+
+    function circleRectCollide(cx, cy, r, rect) {
+      const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < r * r;
+    }
+
+    function lineIntersectsRect(x1, y1, x2, y2, rect) {
+      const steps = 16;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        if (px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function hasLineOfSight(x1, y1, x2, y2) {
+for (const w of walls) {
+if (lineIntersectsRect(x1, y1, x2, y2, w)) return false;
+}
+return true;
+}
+function moveEntity(ent, dx, dy) {
+let blocked = false;
+ent.x += dx;
+for (const w of walls) {
+if (circleRectCollide(ent.x, ent.y, ent.r, w)) {
+ent.x -= dx;
+blocked = true;
+break;
+}
+}
+ent.y += dy;
+for (const w of walls) {
+if (circleRectCollide(ent.x, ent.y, ent.r, w)) {
+ent.y -= dy;
+blocked = true;
+break;
+}
+}
+return blocked;
+}
+function startNewRound() {
+roundCount++;
+if (roundCount === 1) {
+playerRole = Math.random() < 0.5 ? "gilla" : "monster";
+} else {
+playerRole = Math.random() < 0.6 ? (playerRole === "gilla" ? "monster" : "gilla") : playerRole;
+}
+const spawnSpots = [
+{ x: 75, y: H - 75 },
+{ x: 75, y: 75 },
+{ x: W - 75, y: H - 75 },
+{ x: 220, y: 185 },
+{ x: 220, y: H - 185 },
+{ x: W - 220, y: H - 185 }
+];
+gillas = GILLA_PALETTE.map((color, idx) => ({
+id: idx,
+isPlayer: playerRole === "gilla" && idx === 0,
+color,
+x: spawnSpots[idx].x,
+y: spawnSpots[idx].y,
+r: 15,
+angle: Math.random() * Math.PI * 2,
+armSwing: Math.random() * 6,
+stamina: 100,
+boostTimer: 0,
+wanderAngle: Math.random() * Math.PI * 2,
+wanderTimer: 1 + Math.random() * 2,
+revealTimer: playerRole === "monster" ? 2.5 : 0,
+alive: true
+}));
+monster = {
+isPlayer: playerRole === "monster",
+x: W - 85,
+y: 85,
+r: 20,
+angle: Math.PI * 0.75,
+armSwing: 0,
+dashTimer: 0,
+dashCooldown: 0,
+miniPingCooldown: 0,
+targetX: W / 2,
+targetY: H / 2,
+chasing: false,
+wanderTimer: 0
+};
+splatters = [];
+timeLeft = 120;
+sonarCooldown = 45;
+sonarWave = playerRole === "monster" ? 1 : 0;
+cheesePullEvent = null;
+roleRevealTimer = 2.0;
+state = "roleReveal";
+if (playerRole === "gilla") {
+roleText.textContent = "GILLA";
+roleText.className = "green";
+abilityLabel.textContent = "STAMINA:";
+dashBtn.textContent = "DASH";
+pingBtn.style.display = "none";
+} else {
+roleText.textContent = "MONSTER";
+roleText.className = "danger";
+abilityLabel.textContent = "LUNGE:";
+dashBtn.textContent = "LUNGE";
+pingBtn.style.display = "inline-block";
+}
+overlay.classList.add("hidden");
+lastTime = performance.now();
+requestAnimationFrame(loop);
+}
+function handleSpaceAction() {
+if (playerRole === "gilla") {
+const p = gillas[0];
+if (p && p.alive && p.stamina >= 30 && p.boostTimer <= 0) {
+p.stamina -= 30;
+p.boostTimer = 0.28;
+}
+} else {
+if (monster.dashCooldown <= 0) {
+monster.dashTimer = 0.24;
+monster.dashCooldown = 1.1;
+}
+}
+}
+function triggerMiniPing() {
+if (monster.miniPingCooldown <= 0) {
+monster.miniPingCooldown = 8;
+sonarWave = 1;
+gillas.forEach((g) => {
+if (g.alive && Math.hypot(g.x - monster.x, g.y - monster.y) < 270) {
+g.revealTimer = 2.2;
+}
+});
+}
+}
+function triggerGlobalSonar() {
+sonarWave = 1;
+gillas.forEach((g) => {
+if (g.alive) g.revealTimer = 4.0;
+});
+if (!monster.isPlayer) {
+let closest = null;
+let bestDist = Infinity;
+for (const g of gillas) {
+if (!g.alive) continue;
+const d = Math.hypot(g.x - monster.x, g.y - monster.y);
+if (d < bestDist) {
+bestDist = d;
+closest = g;
+}
+}
+if (closest) {
+monster.targetX = closest.x;
+monster.targetY = closest.y;
+monster.chasing = true;
+}
+}
+}
+function drawGilla(g, stretchFactor = 0) {
+ctx.save();
+ctx.translate(g.x, g.y);
+ctx.rotate(g.angle);
+const swing = Math.sin(g.armSwing) * 8;
+const stretchX = 1 + stretchFactor * 1.45;
+const squashY = Math.max(0.45, 1 - stretchFactor * 0.35);
+ctx.scale(stretchX, squashY);
+ctx.strokeStyle = g.color.fur;
+ctx.lineWidth = 6;
+ctx.lineCap = "round";
+ctx.beginPath();
+ctx.moveTo(0, -10);
+ctx.lineTo(13 + swing, -23);
+ctx.stroke();
+ctx.beginPath();
+ctx.moveTo(0, 10);
+ctx.lineTo(13 - swing, 23);
+ctx.stroke();
+ctx.fillStyle = g.color.fur;
+ctx.beginPath();
+ctx.ellipse(-2, 0, 13, 10, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = g.color.skin;
+ctx.beginPath();
+ctx.ellipse(-2, 0, 7.5, 5.5, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#9ca3af";
+ctx.beginPath();
+ctx.arc(7, -9.5, 3, 0, Math.PI * 2);
+ctx.arc(7, 9.5, 3, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = g.color.fur;
+ctx.beginPath();
+ctx.arc(8, 0, 9, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = g.color.skin;
+ctx.beginPath();
+ctx.ellipse(10, 0, 5, 6.5, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#ffffff";
+ctx.beginPath();
+ctx.arc(11, -2.8, 2.3, 0, Math.PI * 2);
+ctx.arc(11, 2.8, 2.3, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#0f172a";
+ctx.beginPath();
+ctx.arc(11.6, -2.8, 1.4, 0, Math.PI * 2);
+ctx.arc(11.6, 2.8, 1.4, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+if (g.isPlayer && stretchFactor === 0) {
+ctx.fillStyle = "#4ade80";
+ctx.font = "bold 10px system-ui, sans-serif";
+ctx.textAlign = "center";
+ctx.fillText("YOU", g.x, g.y - 22);
+}
+}
+function drawPaleMonster(x, y, angle, armSwing, grabbing = false) {
+ctx.save();
+ctx.translate(x, y);
+ctx.rotate(angle);
+const swing = grabbing ? 0 : Math.sin(armSwing) * 11;
+const armConfigs = [
+{ side: -1, reach: grabbing ? 34 : 20 + swing, spread: grabbing ? -12 : -27 },
+{ side: 1, reach: grabbing ? 34 : 20 - swing, spread: grabbing ? 12 : 27 }
+];
+for (const arm of armConfigs) {
+const startY = arm.side * 13;
+const elbowX = arm.reach * 0.55;
+const elbowY = arm.spread * 0.85;
+const handX = arm.reach;
+const handY = arm.spread;
+ctx.strokeStyle = "#8e99a4";
+ctx.lineWidth = 8;
+ctx.lineCap = "round";
+ctx.beginPath();
+ctx.moveTo(0, startY);
+ctx.lineTo(elbowX, elbowY);
+ctx.stroke();
+ctx.strokeStyle = "#6e1d24";
+ctx.lineWidth = 7;
+ctx.beginPath();
+ctx.moveTo(elbowX, elbowY);
+ctx.lineTo(handX, handY);
+ctx.stroke();
+ctx.strokeStyle = "#1f090c";
+ctx.lineWidth = 2.2;
+for (let c = -1; c <= 1; c++) {
+ctx.beginPath();
+ctx.moveTo(handX, handY);
+ctx.lineTo(handX + 8, handY + c * 4.5);
+ctx.stroke();
+}
+}
+ctx.fillStyle = "#8e99a4";
+ctx.beginPath();
+ctx.ellipse(-2, 0, 16, 13, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#7f1d1d";
+ctx.beginPath();
+ctx.arc(-6, 0, 6, 0, Math.PI * 2);
+ctx.arc(1, -8, 3.5, 0, Math.PI * 2);
+ctx.arc(2, 7, 3, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#8e99a4";
+ctx.beginPath();
+ctx.arc(10, 0, 11, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#6e1d24";
+ctx.beginPath();
+ctx.arc(9, -11, 3.5, 0, Math.PI * 2);
+ctx.arc(9, 11, 3.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#2b303a";
+ctx.beginPath();
+ctx.ellipse(13, 0, 5.5, 6.5, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#7f1d1d";
+ctx.beginPath();
+ctx.arc(11, 5, 4.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = "#581118";
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.arc(12, 0, 7.5, -0.85, 0.85);
+ctx.stroke();
+ctx.fillStyle = "#e2e8f0";
+for (let t = -4; t <= 4; t += 2.5) {
+ctx.fillRect(17.5, t - 0.8, 2, 1.5);
+}
+ctx.restore();
+}
+function triggerCheesePull(gilla) {
+gilla.alive = false;
+splatters.push({ x: gilla.x, y: gilla.y });
+if (gilla.isPlayer || monster.isPlayer) {
+state = "cheesepull";
+cheesePullEvent = {
+target: gilla,
+timer: 0,
+isPlayerVictim: gilla.isPlayer
+};
+}
+}
+function getMoveInput() {
+let ix = joyVec.x;
+let iy = joyVec.y;
+if (keys["KeyW"] || keys["ArrowUp"]) iy -= 1;
+if (keys["KeyS"] || keys["ArrowDown"]) iy += 1;
+if (keys["KeyA"] || keys["ArrowLeft"]) ix -= 1;
+if (keys["KeyD"] || keys["ArrowRight"]) ix += 1;
+const len = Math.hypot(ix, iy);
+if (len > 1) {
+ix /= len;
+iy /= len;
+}
+return { ix, iy };
+}
+function update(dt) {
+if (state === "roleReveal") {
+roleRevealTimer -= dt;
+if (roleRevealTimer <= 0) state = "playing";
+return;
+}
+if (state === "cheesepull") {
+cheesePullEvent.timer += dt;
+const duration = cheesePullEvent.isPlayerVictim ? 2.1 : 1.05;
+if (cheesePullEvent.timer >= duration) {
+if (cheesePullEvent.isPlayerVictim) {
+endRound(false, "YOU GOT CHEESE-PULLED!", "The pale monster caught you and stretched you like melted mozzarella!");
+} else {
+const remaining = gillas.filter((g) => g.alive).length;
+if (remaining === 0) {
+endRound(true, "ALL GILLAS CHEESE-PULLED!", You eliminated every Gilla with ${Math.ceil(timeLeft)}s remaining!);
+} else {
+cheesePullEvent = null;
+state = "playing";
+}
+}
+}
+return;
+}
+if (state !== "playing") return;
+timeLeft -= dt;
+sonarCooldown -= dt;
+if (sonarCooldown <= 0) {
+sonarCooldown = 45;
+triggerGlobalSonar();
+}
+if (sonarWave > 0) {
+sonarWave += dt * 780;
+if (sonarWave > W) sonarWave = 0;
+}
+const input = getMoveInput();
+for (const g of gillas) {
+if (!g.alive) continue;
+if (g.revealTimer > 0) g.revealTimer -= dt;
+if (g.isPlayer) {
+if (g.boostTimer > 0) {
+g.boostTimer -= dt;
+} else {
+g.stamina = Math.min(100, g.stamina + 16 * dt);
+}
+if (input.ix !== 0 || input.iy !== 0) {
+g.angle = Math.atan2(input.iy, input.ix);
+const speed = g.boostTimer > 0 ? 390 : 210;
+g.armSwing += dt * (g.boostTimer > 0 ? 26 : 15);
+moveEntity(g, input.ix * speed * dt, input.iy * speed * dt);
+}
+} else {
+const distToMonster = Math.hypot(g.x - monster.x, g.y - monster.y);
+if (distToMonster < 210 && hasLineOfSight(g.x, g.y, monster.x, monster.y)) {
+const awayX = (g.x - monster.x) / (distToMonster || 1);
+const awayY = (g.y - monster.y) / (distToMonster || 1);
+g.angle = Math.atan2(awayY, awayX);
+g.armSwing += dt * 18;
+const blocked = moveEntity(g, awayX * 182 * dt, awayY * 182 * dt);
+if (blocked) {
+g.wanderAngle += Math.PI * 0.65;
+moveEntity(g, Math.cos(g.wanderAngle) * 160 * dt, Math.sin(g.wanderAngle) * 160 * dt);
+}
+} else {
+g.wanderTimer -= dt;
+if (g.wanderTimer <= 0) {
+g.wanderTimer = 1.5 + Math.random() * 2.5;
+g.wanderAngle += (Math.random() - 0.5) * 2.4;
+}
+const wx = Math.cos(g.wanderAngle);
+const wy = Math.sin(g.wanderAngle);
+g.angle = g.wanderAngle;
+g.armSwing += dt * 8;
+const blocked = moveEntity(g, wx * 85 * dt, wy * 85 * dt);
+if (blocked) g.wanderAngle += Math.PI * 0.75;
+}
+}
+}
+if (monster.isPlayer) {
+if (monster.dashTimer > 0) monster.dashTimer -= dt;
+if (monster.dashCooldown > 0) monster.dashCooldown -= dt;
+if (monster.miniPingCooldown > 0) monster.miniPingCooldown -= dt;
+if (input.ix !== 0 || input.iy !== 0) {
+monster.angle = Math.atan2(input.iy, input.ix);
+const speed = monster.dashTimer > 0 ? 430 : 225;
+monster.armSwing += dt * (monster.dashTimer > 0 ? 26 : 15);
+moveEntity(monster, input.ix * speed * dt, input.iy * speed * dt);
+}
+} else {
+let seenTarget = null;
+let bestDist = Infinity;
+for (const g of gillas) {
+if (!g.alive) continue;
+const d = Math.hypot(g.x - monster.x, g.y - monster.y);
+if (d < 260 && hasLineOfSight(monster.x, monster.y, g.x, g.y) && d < bestDist) {
+bestDist = d;
+seenTarget = g;
+}
+}
+if (seenTarget) {
+monster.targetX = seenTarget.x;
+monster.targetY = seenTarget.y;
+monster.chasing = true;
+}
+const dx = monster.targetX - monster.x;
+const dy = monster.targetY - monster.y;
+const tDist = Math.hypot(dx, dy);
+if (tDist < 24) {
+monster.chasing = false;
+monster.wanderTimer -= dt;
+if (monster.wanderTimer <= 0) {
+monster.wanderTimer = 2.0;
+monster.targetX = 80 + Math.random() * (W - 160);
+monster.targetY = 80 + Math.random() * (H - 160);
+}
+}
+if (tDist > 2) {
+const dirX = dx / tDist;
+const dirY = dy / tDist;
+monster.angle = Math.atan2(dirY, dirX);
+const mSpeed = monster.chasing ? 236 : 140;
+monster.armSwing += dt * (monster.chasing ? 18 : 10);
+const blocked = moveEntity(monster, dirX * mSpeed * dt, dirY * mSpeed * dt);
+if (blocked && !monster.chasing) {
+monster.targetX = 80 + Math.random() * (W - 160);
+monster.targetY = 80 + Math.random() * (H - 160);
+}
+}
+}
+for (const g of gillas) {
+if (!g.alive) continue;
+const d = Math.hypot(g.x - monster.x, g.y - monster.y);
+if (d < g.r + monster.r - 2) {
+triggerCheesePull(g);
+break;
+}
+}
+const aliveCount = gillas.filter((g) => g.alive).length;
+const mins = Math.max(0, Math.floor(timeLeft / 60));
+const secs = Math.max(0, Math.floor(timeLeft % 60));
+timerText.textContent = ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")};
+aliveText.textContent = ${aliveCount} / ${gillas.length};
+sonarText.textContent = ${Math.ceil(sonarCooldown)}s;
+if (playerRole === "gilla") {
+abilityText.textContent = ${Math.floor(gillas[0].stamina)}%;
+} else {
+abilityText.textContent = monster.dashCooldown <= 0 ? "READY" : ${monster.dashCooldown.toFixed(1)}s;
+}
+if (aliveCount === 0 && state === "playing") {
+if (playerRole === "monster") {
+endRound(true, "ALL GILLAS CHEESE-PULLED!", You eliminated every Gilla with ${Math.ceil(timeLeft)}s left!);
+} else {
+endRound(false, "EVERYONE GOT CAUGHT!", "The monster cheese-pulled all 6 Gillas.");
+}
+} else if (timeLeft <= 0 && state === "playing") {
+if (playerRole === "gilla") {
+endRound(true, "YOU SURVIVED!", You and ${aliveCount - 1} other Gilla(s) survived the 2-minute hunt!);
+} else {
+endRound(false, "TIME'S UP!", ${aliveCount} Gilla(s) survived your hunt.);
+}
+}
+}
+function draw() {
+ctx.clearRect(0, 0, W, H);
+ctx.strokeStyle = "#111827";
+ctx.lineWidth = 1;
+for (let x = 0; x < W; x += 40) {
+ctx.beginPath();
+ctx.moveTo(x, 0);
+ctx.lineTo(x, H);
+ctx.stroke();
+}
+for (let y = 0; y < H; y += 40) {
+ctx.beginPath();
+ctx.moveTo(0, y);
+ctx.lineTo(W, y);
+ctx.stroke();
+}
+for (const s of splatters) {
+ctx.fillStyle = "rgba(250, 204, 21, 0.25)";
+ctx.beginPath();
+ctx.arc(s.x, s.y, 17, 0, Math.PI * 2);
+ctx.fill();
+}
+ctx.fillStyle = "#1e293b";
+for (const w of walls) {
+ctx.fillRect(w.x, w.y, w.w, w.h);
+}
+if (state === "cheesepull" && cheesePullEvent) {
+const g = cheesePullEvent.target;
+const progress = Math.min(1, cheesePullEvent.timer / (cheesePullEvent.isPlayerVictim ? 1.5 : 0.85));
+const pullWave = Math.sin(cheesePullEvent.timer * 20) * 4;
+const angleToMonster = Math.atan2(monster.y - g.y, monster.x - g.x);
+for (const other of gillas) {
+if (other.alive) drawGilla(other, 0);
+}
+ctx.strokeStyle = "#fde047";
+ctx.lineWidth = Math.max(1.5, 6 - progress * 4);
+for (let s = -2; s <= 2; s++) {
+ctx.beginPath();
+ctx.moveTo(monster.x, monster.y + s * 4);
+ctx.quadraticCurveTo(
+(monster.x + g.x) / 2,
+(monster.y + g.y) / 2 + pullWave + s * 6,
+g.x,
+g.y + s * 3
+);
+ctx.stroke();
+}
+const pullDist = progress * 42;
+const stretchedGilla = {
+...g,
+x: monster.x - Math.cos(angleToMonster) * (26 + pullDist),
+y: monster.y - Math.sin(angleToMonster) * (26 + pullDist),
+angle: angleToMonster
+};
+drawGilla(stretchedGilla, progress * 1.6);
+drawPaleMonster(monster.x, monster.y, angleToMonster + Math.PI, 0, true);
+ctx.fillStyle = "#facc15";
+ctx.font = "900 30px system-ui, sans-serif";
+ctx.textAlign = "center";
+ctx.fillText(
+cheesePullEvent.isPlayerVictim ? "CHEESE PULLED!" : ${g.color.name.toUpperCase()} GILLA CHEESE PULLED!,
+W / 2,
+H / 2 - 95
+);
+return;
+}
+const observer = playerRole === "gilla" ? gillas[0] : monster;
+for (const g of gillas) {
+if (!g.alive) continue;
+if (playerRole === "gilla") {
+drawGilla(g, 0);
+} else {
+const d = Math.hypot(g.x - monster.x, g.y - monster.y);
+if (d < 205 || g.revealTimer > 0) {
+drawGilla(g, 0);
+}
+}
+}
+drawPaleMonster(monster.x, monster.y, monster.angle, monster.armSwing, false);
+ctx.save();
+const visionRadius = playerRole === "gilla" ? 235 : 210;
+const grad = ctx.createRadialGradient(observer.x, observer.y, 60, observer.x, observer.y, visionRadius);
+grad.addColorStop(0, "rgba(7, 9, 14, 0)");
+grad.addColorStop(1, "rgba(7, 9, 14, 0.91)");
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, W, H);
+ctx.restore();
+if (sonarWave > 0) {
+ctx.strokeStyle = playerRole === "monster" ? "rgba(56, 189, 248, 0.5)" : "rgba(239, 68, 68, 0.5)";
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.arc(monster.x, monster.y, sonarWave, 0, Math.PI * 2);
+ctx.stroke();
+}
+for (const g of gillas) {
+if (!g.alive || g.revealTimer <= 0) continue;
+ctx.strokeStyle = playerRole === "monster" ? "rgba(56, 189, 248, 0.9)" : "rgba(239, 68, 68, 0.85)";
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.arc(g.x, g.y, 23, 0, Math.PI * 2);
+ctx.stroke();
+}
+if (state === "roleReveal") {
+ctx.fillStyle = "rgba(7, 9, 14, 0.78)";
+ctx.fillRect(0, 0, W, H);
+ctx.textAlign = "center";
+ctx.fillStyle = playerRole === "gilla" ? "#4ade80" : "#ef4444";
+ctx.font = "900 34px system-ui, sans-serif";
+ctx.fillText(playerRole === "gilla" ? "YOU ARE A GILLA!" : "YOU ARE THE MONSTER!", W / 2, H / 2 - 12);
+ctx.fillStyle = "#e2e8f0";
+ctx.font = "600 16px system-ui, sans-serif";
+ctx.fillText(
+playerRole === "gilla"
+? "Run and hide with the other colored Gillas for 2:00!"
+: "Hunt down and cheese-pull all 6 Gillas before time runs out!",
+W / 2,
+H / 2 + 24
+);
+}
+}
+function loop(now) {
+if (state === "menu" || state === "gameover") return;
+const dt = Math.min(0.05, (now - lastTime) / 1000);
+lastTime = now;
+update(dt);
+draw();
+requestAnimationFrame(loop);
+}
+function endRound(won, title, desc) {
+state = "gameover";
+roleBadge.textContent = playerRole === "gilla" ? "ROUND ROLE: GILLA" : "ROUND ROLE: MONSTER";
+roleBadge.style.color = playerRole === "gilla" ? "#4ade80" : "#ef4444";
+overlayTitle.textContent = title;
+overlayTitle.style.color = won ? "#4ade80" : "#ef4444";
+overlayDesc.textContent = desc;
+startBtn.textContent = "Next Round (Random Role)";
+overlay.classList.remove("hidden");
+}
+startBtn.addEventListener("click", startNewRound);
